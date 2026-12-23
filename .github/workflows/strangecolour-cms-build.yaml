@@ -36,7 +36,6 @@ jobs:
         env:
           CI: true
           SITE_URL: ${{ inputs.site-url }}
-          VITE_ARENA_API_KEY: SrnkPjPrX0eO4zsE4tjM1nyJ7NdtaIod7sr4U1NGlEU
           VITE_GROUP_SLUG: strange-colour-web
         run: |
           npm ci
