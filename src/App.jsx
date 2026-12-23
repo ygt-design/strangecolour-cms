@@ -11,6 +11,7 @@ import EditOurPractice from "./pages/EditOurPractice/EditOurPractice.jsx";
 import ReorderCurrent from "./pages/ReorderCurrent/ReorderCurrent.jsx";
 import EditCurrentLayout from "./pages/EditCurrentLayout/EditCurrentLayout.jsx";
 import EditLoading from "./pages/EditLoading/EditLoading.jsx";
+import PastOrder from "./pages/PastOrder/PastOrder.jsx";
 import ManageProjects from "./pages/ManageProjects/ManageProjects.jsx";
 import { getArenaToken, setArenaToken } from "./arena";
 import { Button, Hint, Input, Notice } from "./ui";
@@ -125,6 +126,7 @@ function App() {
               <Route path="current/reorder" element={<ReorderCurrent />} />
               <Route path="current/layout" element={<EditCurrentLayout />} />
               <Route path="loading/edit" element={<EditLoading />} />
+              <Route path="project/past-order" element={<PastOrder />} />
               <Route path="project/manage" element={<ManageProjects />} />
               <Route
                 path="project/new"

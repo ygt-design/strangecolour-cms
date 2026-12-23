@@ -45,5 +45,5 @@ export {
   prefetchAll,
 } from "./api.js";
 
-export { listEntries, getEntryDetails } from "./entries.js";
+export { listEntries, getEntryDetails, saveSector } from "./entries.js";
 export { reorderEntries } from "./reorder.js";

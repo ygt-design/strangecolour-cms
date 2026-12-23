@@ -18,6 +18,7 @@ import {
   MoonIcon,
   PeopleIcon,
   ReorderIcon,
+  ShuffleIcon,
   SunIcon,
 } from "../ui/icons.jsx";
 
@@ -38,6 +39,7 @@ const PAGES = [
     links: [
       { to: "/project/new", label: "Submit a new project", Icon: FolderAddIcon },
       { to: "/project/manage", label: "Manage visibility", Icon: EyeIcon },
+      { to: "/project/past-order", label: "Past order", Icon: ShuffleIcon },
     ],
   },
   { key: "our-practice", label: "Our practice", to: "/our-practice/edit", Icon: PeopleIcon },

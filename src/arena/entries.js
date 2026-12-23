@@ -1,4 +1,10 @@
-import { fetchAllChannelContents, findChannelByTitle } from "./api.js";
+import {
+  createTextBlock,
+  fetchAllChannelContents,
+  findChannelByTitle,
+  removeBlockFromChannel,
+  updateBlock,
+} from "./api.js";
 
 /**
  * The // and → channels shown on a page, listed separately from their pictures:
@@ -27,7 +33,7 @@ export async function listEntries(pageTitle, prefix) {
   };
 }
 
-/** The entry's thumbnail (or first picture) and subtitle. */
+/** The entry's thumbnail (or first picture), subtitle, and sector with its block. */
 export function getEntryDetails(entry) {
   const known = details.get(entry.id);
   if (known && known.version === entry.updated_at && Date.now() - known.at < DETAILS_TTL_MS) {
@@ -38,9 +44,22 @@ export function getEntryDetails(entry) {
     return {
       thumbnail: imageUrl(named("thumbnail")) ?? imageUrl(blocks.find((b) => b.image)),
       subtitle: named("subtitle")?.content?.plain?.trim() ?? "",
+      sector: named("sector")?.content?.plain?.trim() ?? "",
+      sectorBlock: named("sector") ?? null,
     };
   });
   details.set(entry.id, { version: entry.updated_at, at: Date.now(), promise });
   promise.catch(() => details.delete(entry.id));
   return promise;
+}
+
+/** Create, change or clear a project's "Sector" text block. */
+export async function saveSector(entry, sector) {
+  const { sectorBlock } = await getEntryDetails(entry);
+  if (sector && sectorBlock) await updateBlock(sectorBlock.id, { content: sector });
+  else if (sector) await createTextBlock(entry.id, { title: "Sector", content: sector });
+  else if (sectorBlock) {
+    await removeBlockFromChannel(entry.id, sectorBlock.id, sectorBlock.connection?.id);
+  }
+  details.delete(entry.id);
 }

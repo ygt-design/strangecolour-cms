@@ -148,6 +148,29 @@ const inputStyles = css`
 
 export const Input = styled.input`${inputStyles}`;
 
+/** Native select in the CMS style; `$quiet` drops the box until hovered. */
+export const Select = styled.select`
+  ${inputStyles}
+  appearance: none;
+  padding-right: 2rem;
+  background: ${(p) => (p.$quiet ? "transparent" : "var(--fill)")}
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")
+    right 0.5rem center / 1.1rem no-repeat;
+  cursor: pointer;
+
+  ${(p) =>
+    p.$quiet &&
+    css`
+      border-color: transparent;
+      border-radius: var(--radius-small);
+      padding: 0.3rem 1.8rem 0.3rem 0.5rem;
+      color: ${p.value ? "inherit" : "var(--muted)"};
+      &:hover { border-color: var(--line-strong); }
+    `}
+
+  option { background: var(--bg); color: var(--ink); }
+`;
+
 export const Textarea = styled.textarea`
   ${inputStyles}
   min-height: 6rem;

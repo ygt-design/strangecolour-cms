@@ -5,12 +5,14 @@ import {
   fetchAllChannelContents,
   listEntries,
   getEntryDetails,
+  saveSector,
   deleteConnection,
   deleteChannel,
   connectChannelToChannels,
   buildAreNaChannelWebUrl,
 } from "../../arena";
 import { GRID } from "../../grid";
+import { SECTORS } from "../../sectors.js";
 import {
   ActionBar,
   Button,
@@ -18,13 +20,14 @@ import {
   Hint,
   Page,
   PageHeader,
+  Select,
   TextButton,
   TextLink,
   Thumb,
 } from "../../ui";
 
 const Table = styled.div`
-  --columns: 1.25rem 3.75rem minmax(0, 1fr) 4rem 6rem 8.5rem;
+  --columns: 1.25rem 3.75rem minmax(0, 1fr) 9rem 3.5rem 6rem 8.5rem;
   /* The select checkbox hangs in the margin, so pictures align with the title. */
   margin: 0 -0.75rem 0 -3.25rem;
   @media ${GRID.MEDIA_TABLET} { margin-left: -0.75rem; }
@@ -63,6 +66,10 @@ const Name = styled.div`
   @media ${GRID.MEDIA_MOBILE} { grid-column: 3 / -1; }
 `;
 
+const SectorCell = styled.div`
+  @media ${GRID.MEDIA_MOBILE} { grid-column: 3 / -1; margin-left: -0.5rem; }
+`;
+
 const Shown = styled.label`
   display: flex;
   align-items: center;
@@ -73,7 +80,7 @@ const Shown = styled.label`
 
   @media ${GRID.MEDIA_MOBILE} {
     span { display: inline; font-size: 0.9rem; }
-    &:nth-child(4) { grid-column: 3; }
+    &:nth-child(5) { grid-column: 3; }
   }
 `;
 
@@ -93,10 +100,18 @@ function parseDisplayName(title) {
   return t;
 }
 
+/** Keeps a sector typed directly on Are.na selectable. */
+function sectorChoices(current) {
+  return !current || SECTORS.includes(current) ? SECTORS : [current, ...SECTORS];
+}
+
 // ─── Component ──────────────────────────────────────────
 
 export default function ManageProjects() {
   const [items, setItems] = useState([]);
+  /** Saved sectors by project id, and the ones changed here but not saved yet. */
+  const [sectors, setSectors] = useState({});
+  const [sectorEdits, setSectorEdits] = useState({});
   /** Picture URLs by project id, filled in as they load; null when there is none. */
   const [thumbnails, setThumbnails] = useState({});
   const [pastChannelId, setPastChannelId] = useState(null);
@@ -145,8 +160,11 @@ export default function ManageProjects() {
       projects.forEach((project) => {
         getEntryDetails(project)
           .catch(() => ({ thumbnail: null }))
-          .then(({ thumbnail }) => {
-            if (!cancelled) setThumbnails((prev) => ({ ...prev, [project.id]: thumbnail }));
+          .then(({ thumbnail, sector }) => {
+            if (cancelled) return;
+            setThumbnails((prev) => ({ ...prev, [project.id]: thumbnail }));
+            // Left out if it couldn't be read, which keeps the choice disabled.
+            if (sector !== undefined) setSectors((prev) => ({ ...prev, [project.id]: sector }));
           });
       });
     }
@@ -177,10 +195,18 @@ export default function ManageProjects() {
     ));
   }
 
-  const hasChanges = items.some((item) => {
+  const visibilityChanged = items.some((item) => {
     const orig = originalRef.current[item.id];
     return orig && (orig.inPast !== item.inPast || orig.inProjectList !== item.inProjectList);
   });
+  const sectorOf = (id) => sectorEdits[id] ?? sectors[id] ?? "";
+  const changedSectors = Object.keys(sectorEdits).filter((id) => sectorEdits[id] !== sectors[id]);
+  const hasChanges = visibilityChanged || changedSectors.length > 0;
+
+  function changeSector(id, sector) {
+    setStatus({ kind: "", text: "" });
+    setSectorEdits((prev) => ({ ...prev, [id]: sector }));
+  }
 
   // ── Selection ──
 
@@ -202,6 +228,14 @@ export default function ManageProjects() {
     let changeCount = 0;
 
     try {
+      for (const id of changedSectors) {
+        const item = items.find((i) => String(i.id) === id);
+        if (!item) continue;
+        await saveSector(item, sectorEdits[id]);
+        setSectors((prev) => ({ ...prev, [id]: sectorEdits[id] }));
+        changeCount++;
+      }
+
       for (const item of items) {
         const orig = originalRef.current[item.id];
         if (!orig) continue;
@@ -249,6 +283,7 @@ export default function ManageProjects() {
         newOrig[item.id] = { inPast: item.inPast, inProjectList: item.inProjectList };
       }
       originalRef.current = newOrig;
+      setSectorEdits({});
 
       setStatus({
         kind: "success",
@@ -326,13 +361,15 @@ export default function ManageProjects() {
   const disabled = isSubmitting;
 
   function discard() {
+    setSectorEdits({});
     setItems((prev) => prev.map((item) => ({ ...item, ...originalRef.current[item.id] })));
   }
 
   return (
     <Page>
       <PageHeader title="Manage projects" count={!loading && items.length}>
-        Tick where each project appears. Untick both to hide it from the site.
+        Set each project’s sector and tick where it appears. Untick both to hide it
+        from the site.
       </PageHeader>
 
       {loading ? (
@@ -343,6 +380,7 @@ export default function ManageProjects() {
             <span />
             <span />
             <span>Project</span>
+            <span style={{ paddingLeft: "0.5rem" }}>Sector</span>
             <span>Past</span>
             <span>Project List</span>
             <span />
@@ -363,6 +401,18 @@ export default function ManageProjects() {
                   {name}
                   {!item.inPast && !item.inProjectList && <Hint>Hidden from the site</Hint>}
                 </Name>
+                <SectorCell>
+                  <Select
+                    $quiet
+                    aria-label={`Sector for ${name}`}
+                    disabled={disabled || sectors[item.id] === undefined}
+                    value={sectorOf(item.id)}
+                    onChange={(e) => changeSector(item.id, e.target.value)}
+                  >
+                    <option value="">{sectors[item.id] === undefined ? "" : "Not set"}</option>
+                    {sectorChoices(sectorOf(item.id)).map((sector) => <option key={sector}>{sector}</option>)}
+                  </Select>
+                </SectorCell>
                 <Shown>
                   <Checkbox
                     aria-label={`Show ${name} on Past`}

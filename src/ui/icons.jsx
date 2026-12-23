@@ -39,6 +39,10 @@ export const AddIcon = () => (
 /** Reorder: two arrows trading places. */
 export const ReorderIcon = () => <Icon><path d="M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14M12.5 15.5 16 19l3.5-3.5" /></Icon>;
 
+export const ShuffleIcon = () => (
+  <Icon><path d="M4 7h2.5c1.6 0 3 .8 3.9 2.1l3.2 4.8A4.7 4.7 0 0 0 17.5 16H20M4 17h2.5c1.6 0 3-.8 3.9-2.1l3.2-4.8A4.7 4.7 0 0 1 17.5 8H20M17.5 5.5 20 8l-2.5 2.5M17.5 13.5 20 16l-2.5 2.5" /></Icon>
+);
+
 export const LayoutIcon = () => (
   <Icon>
     <rect x="4" y="4" width="16" height="16" rx="3.5" />

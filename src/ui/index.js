@@ -8,6 +8,7 @@ export {
   Field,
   Input,
   Textarea,
+  Select,
   Notice,
   Thumb,
   Checkbox,

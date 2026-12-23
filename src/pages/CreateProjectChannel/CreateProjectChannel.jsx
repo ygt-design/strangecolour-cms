@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { buildAreNaChannelWebUrl, createProjectChannel } from "../../arena";
-import { ActionBar, Button, Field, ImagePicker, Input, Page, PageHeader, TextLink } from "../../ui";
+import { ActionBar, Button, Field, ImagePicker, Input, Page, PageHeader, Select, TextLink } from "../../ui";
+import { SECTORS } from "../../sectors.js";
 import Form from "../../ui/Form.jsx";
 
 const TEXT_FIELDS = [
@@ -11,7 +12,7 @@ const TEXT_FIELDS = [
   { key: "year", label: "Year", placeholder: "2026" },
 ];
 
-const EMPTY = { name: "", client: "", size: "", scope: "", architect: "", year: "" };
+const EMPTY = { name: "", client: "", size: "", scope: "", architect: "", year: "", sector: "" };
 
 export default function CreateProjectChannel() {
   const [values, setValues] = useState(EMPTY);
@@ -71,6 +72,12 @@ export default function CreateProjectChannel() {
           <Field label="Project name" htmlFor="name">
             <Input id="name" required value={values.name} onChange={set("name")} placeholder="Limberlost Place" />
           </Field>
+          <Field label="Sector" htmlFor="sector">
+            <Select id="sector" value={values.sector} onChange={set("sector")}>
+              <option value="">Not set</option>
+              {SECTORS.map((sector) => <option key={sector}>{sector}</option>)}
+            </Select>
+          </Field>
           {TEXT_FIELDS.map(({ key, label, placeholder, hint }) => (
             <Field key={key} label={label} htmlFor={key} hint={hint}>
               <Input id={key} value={values[key]} onChange={set(key)} placeholder={placeholder} />
@@ -78,7 +85,7 @@ export default function CreateProjectChannel() {
           ))}
         </div>
         <div>
-          <Field label="Main picture" htmlFor="thumbnail" hint="First in the Past slideshow, and the preview on Project List.">
+          <Field label="Main picture" htmlFor="thumbnail" hint="Optional. First in the Past slideshow, and the preview on Project List. Projects without pictures still show in the list.">
             <ImagePicker id="thumbnail" files={thumbnail} onChange={setThumbnail} />
           </Field>
           <Field label="More pictures" htmlFor="images" hint="Optional. These follow the main picture on Past.">

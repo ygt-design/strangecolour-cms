@@ -239,6 +239,7 @@ export async function createTextBlock(channelId, { title, content }) {
     },
   });
 
+  bumpReadCache();
   return block;
 }
 
@@ -536,6 +537,7 @@ export async function createProjectChannel({
   scope,
   architect,
   year,
+  sector,
   groupSlug = getGroupSlug(),
   pagePastTitle = "Page / Past",
   pageProjectListTitle = "Page / Project List",
@@ -576,6 +578,10 @@ export async function createProjectChannel({
   }
   if (yearT) {
     await createTextBlock(channelId, { title: "Year", content: yearT });
+  }
+
+  if (sector) {
+    await createTextBlock(channelId, { title: "Sector", content: sector });
   }
 
   const pagePastChannel = await findChannelByTitle(pagePastTitle, groupSlug);
