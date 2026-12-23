@@ -10,107 +10,47 @@ import CreateProjectChannel from "./pages/CreateProjectChannel/CreateProjectChan
 import EditOurPractice from "./pages/EditOurPractice/EditOurPractice.jsx";
 import ReorderCurrent from "./pages/ReorderCurrent/ReorderCurrent.jsx";
 import EditCurrentLayout from "./pages/EditCurrentLayout/EditCurrentLayout.jsx";
+import EditLoading from "./pages/EditLoading/EditLoading.jsx";
 import ManageProjects from "./pages/ManageProjects/ManageProjects.jsx";
 import { getArenaToken, setArenaToken } from "./arena";
-import { FONT_STACK, FW_LIGHT, FW_MEDIUM, FW_BOLD } from "./theme/cmsTokens";
+import { Button, Hint, Input, Notice } from "./ui";
 
-// ─── Token Modal styled components ─────────────────────
+// ─── Sign-in screen ─────────────────────────────────────
 
-const Overlay = styled.div`
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--cms-bg);
-`;
+const SignInPage = styled.main`
+  min-height: 100vh;
+  display: grid;
+  align-content: center;
+  gap: 1rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem 20px;
 
-const Card = styled.form`
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  width: min(420px, 90vw);
-  padding: 2.5rem 2rem;
-  background: var(--cms-surface);
-  border: 1px solid var(--cms-border);
-  border-radius: 8px;
-`;
-
-const Title = styled.h1`
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_BOLD};
-  font-size: 1.5rem;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  color: var(--cms-ink);
-  margin: 0;
-`;
-
-const Description = styled.p`
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_LIGHT};
-  font-size: 0.85rem;
-  color: var(--cms-text);
-  margin: 0;
-  line-height: 1.5;
-`;
-
-const Input = styled.input`
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_LIGHT};
-  font-size: 0.88rem;
-  padding: 0.7rem 0.85rem;
-  border: 1px solid var(--cms-border);
-  border-radius: 5px;
-  background: var(--cms-bg);
-  color: var(--cms-ink);
-  outline: none;
-  transition: border-color 0.15s;
-
-  &::placeholder {
-    color: var(--cms-placeholder);
+  h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
   }
 
-  &:focus {
-    border-color: var(--cms-line-hover);
-  }
-`;
-
-const SubmitBtn = styled.button`
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_MEDIUM};
-  font-size: 0.82rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0.7rem 1rem;
-  border: 1px solid var(--cms-border);
-  border-radius: 5px;
-  background: var(--cms-ink);
-  color: var(--cms-bg);
-  cursor: pointer;
-  transition: opacity 0.15s;
-
-  &:disabled {
-    opacity: 0.35;
-    cursor: default;
+  h1::before {
+    content: "";
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-bottom: 1.25rem;
+    background: var(--green);
   }
 
-  &:hover:not(:disabled) {
-    opacity: 0.85;
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
   }
+
+  input { flex: 1 1 16rem; }
 `;
 
-const ErrorMsg = styled.span`
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_LIGHT};
-  font-size: 0.78rem;
-  color: var(--cms-error-text);
-`;
-
-// ─── Token Modal component ──────────────────────────────
-
-function TokenModal({ onAuthenticated }) {
+function SignIn({ onAuthenticated }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
@@ -128,12 +68,12 @@ function TokenModal({ onAuthenticated }) {
         headers: { Authorization: `Bearer ${trimmed}` },
       });
       if (!res.ok) {
-        setError("Invalid token — the Are.na API rejected it.");
+        setError("Are.na didn’t accept that token. Check it and try again.");
         setChecking(false);
         return;
       }
     } catch {
-      setError("Network error — could not reach Are.na.");
+      setError("Couldn’t reach Are.na. Check your connection and try again.");
       setChecking(false);
       return;
     }
@@ -143,26 +83,27 @@ function TokenModal({ onAuthenticated }) {
   };
 
   return (
-    <Overlay>
-      <Card onSubmit={handleSubmit}>
-        <Title>Strange Colour CMS</Title>
-        <Description>
-          Enter the Are.na API token to access the content management system.
-          The token will be saved in your browser.
-        </Description>
+    <SignInPage>
+      <h1>Strange Colour</h1>
+      <Hint>
+        Paste your Are.na token to edit the site. It’s saved in this browser, so
+        you only do this once.
+      </Hint>
+      <form onSubmit={handleSubmit}>
         <Input
           type="password"
-          placeholder="Are.na API token"
+          aria-label="Are.na token"
+          placeholder="Are.na token"
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        {error && <ErrorMsg>{error}</ErrorMsg>}
-        <SubmitBtn type="submit" disabled={!value.trim() || checking}>
-          {checking ? "Verifying…" : "Continue"}
-        </SubmitBtn>
-      </Card>
-    </Overlay>
+        <Button type="submit" disabled={!value.trim() || checking}>
+          {checking ? "Checking…" : "Sign in"}
+        </Button>
+      </form>
+      <Notice status={{ kind: "error", text: error }} />
+    </SignInPage>
   );
 }
 
@@ -183,6 +124,7 @@ function App() {
               <Route path="current/new" element={<CreateSlashChannel />} />
               <Route path="current/reorder" element={<ReorderCurrent />} />
               <Route path="current/layout" element={<EditCurrentLayout />} />
+              <Route path="loading/edit" element={<EditLoading />} />
               <Route path="project/manage" element={<ManageProjects />} />
               <Route
                 path="project/new"
@@ -196,7 +138,7 @@ function App() {
           </Routes>
         </BrowserRouter>
       ) : (
-        <TokenModal onAuthenticated={() => setHasToken(true)} />
+        <SignIn onAuthenticated={() => setHasToken(true)} />
       )}
     </>
   );

@@ -6,8 +6,7 @@ import {
   createTextBlock,
   updateBlock,
 } from "../../arena";
-import { GRID } from "../../grid";
-import { FONT_STACK, FW_LIGHT, FW_MEDIUM, G } from "../../theme/cmsTokens";
+import { ActionBar, Button, Hint, Page, PageHeader, TextButton } from "../../ui";
 import {
   parseLayoutConfig,
   serializeLayoutConfig,
@@ -40,335 +39,126 @@ const DEFAULT_ROWS = [
 
 // ─── Styled components ──────────────────────────────────
 
-const Page = styled.main`
-  padding: 0.75rem 0 3rem 0;
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_LIGHT};
-`;
-
-const HeaderWrap = styled.div`
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: ${GRID.GAP}px;
-  & > * { grid-column: 1 / 6; }
-  @media ${GRID.MEDIA_TABLET} {
-    grid-template-columns: 1fr;
-    & > * { grid-column: 1 / -1; }
-  }
-`;
-
-const Heading = styled.h1`
-  font-family: ${FONT_STACK};
-  font-weight: 700;
-  text-transform: uppercase;
-  font-size: clamp(3rem, 3.5vw, 4rem);
-  margin-bottom: 0.5rem;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-`;
-
-const Intro = styled.p`
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_LIGHT};
-  margin-bottom: 2rem;
-  font-size: 0.92rem;
-  color: ${G.text};
-  line-height: 1.5;
-`;
-
-// ── Row card ──
-
-const RowCard = styled.div`
-  border: 1px solid ${G.borderLight};
-  border-radius: 6px;
-  padding: 0.6rem 0.75rem;
-  margin-bottom: 0.5rem;
-  transition: border-color 0.15s;
-
-  &:hover { border-color: ${G.border}; }
+const RowCard = styled.section`
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem 1rem;
+  border-radius: var(--radius);
+  background: var(--fill);
 `;
 
 const RowHeader = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
-  font-family: ${FONT_STACK};
-  font-size: 0.7rem;
-  color: ${G.text};
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.85rem;
+
+  > :last-child { margin-left: auto; }
 `;
 
-const RowIndex = styled.span`
-  font-weight: ${FW_MEDIUM};
-  min-width: 1.6rem;
+const AlignGroup = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  color: var(--muted);
 `;
 
-const SegmentGroup = styled.div`
-  display: inline-flex;
-  border: 1px solid ${G.border};
-  border-radius: 4px;
-  overflow: hidden;
-`;
-
-const SegmentBtn = styled.button`
-  background: ${(p) => (p.$active ? G.ink : "transparent")};
-  color: ${(p) => (p.$active ? G.bg : G.text)};
+const AlignBtn = styled.button.attrs({ type: "button" })`
   border: none;
-  padding: 0.15rem 0.45rem;
-  font-family: ${FONT_STACK};
-  font-size: 0.6rem;
-  font-weight: ${FW_MEDIUM};
+  background: ${(p) => (p.$active ? "var(--fill-active)" : "none")};
+  color: ${(p) => (p.$active ? "var(--ink)" : "var(--muted)")};
+  border-radius: var(--radius-small);
+  padding: 0.25rem 0.6rem;
   cursor: pointer;
-  transition: background 0.1s, color 0.1s;
-
-  &:hover:not([disabled]) {
-    background: ${(p) => (p.$active ? G.ink : G.surfaceHover)};
-  }
-
-  &:focus-visible {
-    outline: 2px solid ${G.ink};
-    outline-offset: 1px;
-    z-index: 1;
-  }
-
-  & + & { border-left: 1px solid ${G.border}; }
+  &:hover { color: var(--ink); }
 `;
 
-const RemoveBtn = styled.button`
-  background: ${G.surface};
-  border: 1px solid ${G.border};
-  border-radius: 4px;
-  font-family: ${FONT_STACK};
-  font-size: 0.65rem;
-  font-weight: ${FW_MEDIUM};
-  color: ${G.ink};
-  cursor: pointer;
-  padding: 0.2rem 0.45rem;
-  line-height: 1;
-  margin-left: auto;
-  transition: background 0.1s, border-color 0.1s, color 0.1s;
-
-  &:hover {
-    background: ${G.surfaceHover};
-    border-color: ${G.lineHover};
-    color: ${G.ink};
-  }
-  &:focus-visible {
-    outline: 2px solid ${G.ink};
-    outline-offset: 2px;
-  }
+const RowActions = styled.div`
+  display: flex;
+  gap: 0.4rem;
 `;
-
-const AddBlockBtn = styled.button`
-  background: none;
-  border: 1px solid ${G.border};
-  border-radius: 3px;
-  padding: 0.1rem 0.35rem;
-  font-family: ${FONT_STACK};
-  font-size: 0.6rem;
-  font-weight: ${FW_MEDIUM};
-  color: ${G.text};
-  cursor: pointer;
-  transition: background 0.1s, border-color 0.1s;
-
-  &:hover:not([disabled]) {
-    background: ${G.surfaceHover};
-    border-color: ${G.lineHover};
-  }
-  &[disabled] {
-    opacity: 0.55;
-    cursor: not-allowed;
-    border-style: dashed;
-  }
-  &:focus-visible {
-    outline: 2px solid ${G.ink};
-    outline-offset: 2px;
-  }
-`;
-
-// ── Grid preview ──
 
 const GridRow = styled.div`
   display: grid;
   grid-template-columns: repeat(${COLS}, 1fr);
-  gap: 3px;
-  height: 72px;
-  position: relative;
+  gap: 4px;
+  height: 5.5rem;
   align-items: ${(p) => p.$align ?? "end"};
 `;
 
+/* Placed explicitly: auto-placement would push slots past column 12. */
 const ColSlot = styled.div`
-  background: ${G.borderLight};
-  border-radius: 3px;
   grid-row: 1;
+  grid-column: ${(p) => p.$col};
   height: 100%;
+  border-radius: 4px;
+  background: var(--fill-active);
 `;
 
 const Block = styled.div`
+  position: relative;
   grid-row: 1;
   grid-column: ${(p) => `${p.$start + 1} / span ${p.$span}`};
-  background: var(--color-brand-green);
-  border-radius: 4px;
-  cursor: grab;
-  position: relative;
   height: ${(p) => p.$height ?? "100%"};
+  border-radius: var(--radius-small);
+  background: var(--green);
+  color: #000;
+  cursor: grab;
   user-select: none;
-
-  &:active {
-    cursor: grabbing;
-  }
+  &:active { cursor: grabbing; }
 `;
 
 const BlockLabel = styled.span`
   position: absolute;
-  bottom: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-family: ${FONT_STACK};
-  font-size: 0.65rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.2;
-  color: #0a0a0a;
-  background: rgba(255, 255, 255, 0.96);
-  border-radius: 4px;
-  padding: 3px 7px;
+  bottom: 0.5rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.9rem;
   pointer-events: none;
-  white-space: nowrap;
 `;
 
 const BlockRemove = styled.button`
   position: absolute;
-  top: 3px;
-  aspect-ratio: 1 / 1;
-  right: 4px;
-  background: rgba(0, 0, 0, 0.5);
-  color: #fff;
-  border: none;
-  border-radius: 2px;
-  font-size: 0.55rem;
-  line-height: 1;
-  padding: 1px 4px;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s;
-  pointer-events: none;
+  top: 0.25rem;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 4;
-
-  ${Block}:hover & {
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  &:focus-visible {
-    opacity: 1;
-    pointer-events: auto;
-    outline: 2px solid #fff;
-    outline-offset: 1px;
-  }
+  width: 1.5rem;
+  height: 1.5rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #000;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  &:hover { background: #000; color: var(--green); }
 `;
 
 const ResizeHandle = styled.button`
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 25px;
+  z-index: 3;
+  width: 1.5rem;
   padding: 0;
-  margin: 0;
   border: none;
   background: transparent;
   cursor: ew-resize;
-  z-index: 3;
-  ${(p) => (p.$edge === "left" ? "left: -6px;" : "right: -6px;")}
+  ${(p) => (p.$edge === "left" ? "left: 0;" : "right: 0;")}
 
   &::before {
     content: "";
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 3px;
-    height: 22px;
-    border-radius: 1px;
-    background: #fff;
+    top: 25%;
+    bottom: 25%;
+    ${(p) => (p.$edge === "left" ? "left: 0.4rem;" : "right: 0.4rem;")}
+    width: 2px;
+    background: #000;
   }
-
-  &:hover::before,
-  &:focus-visible::before {
-    background: #f0f0f0;
-    border-color: rgba(0, 0, 0, 0.5);
-  }
-
-  &:focus-visible {
-    outline: 2px solid rgba(0, 0, 0, 0.45);
-    outline-offset: 2px;
-  }
-`;
-
-// ── Bottom bar ──
-
-const BottomBar = styled.div`
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin-top: 1.5rem;
-`;
-
-const SmallBtn = styled.button`
-  background: none;
-  border: 1px solid ${G.border};
-  border-radius: 4px;
-  padding: 0.25rem 0.6rem;
-  font-family: ${FONT_STACK};
-  font-size: 0.75rem;
-  font-weight: ${FW_LIGHT};
-  color: ${G.ink};
-  cursor: pointer;
-  transition: background 0.1s, border-color 0.1s;
-  &:hover { background: ${G.surfaceHover}; border-color: ${G.lineHover}; }
-  &:focus-visible {
-    outline: 2px solid ${G.ink};
-    outline-offset: 2px;
-  }
-`;
-
-const SaveBtn = styled.button`
-  border: none;
-  border-radius: 0;
-  background: ${G.ink};
-  color: ${G.bg};
-  padding: 0.8rem 1.5rem;
-  font-size: 0.95rem;
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_MEDIUM};
-  cursor: pointer;
-  transition: opacity 0.15s;
-  opacity: ${(p) => (p.$disabled ? 0.45 : 1)};
-  pointer-events: ${(p) => (p.$disabled ? "none" : "auto")};
-  &:hover { opacity: 0.85; }
-  &:focus-visible {
-    outline: 3px solid ${G.bg};
-    outline-offset: 2px;
-    opacity: 1;
-  }
-`;
-
-const Msg = styled.div`
-  font-family: ${FONT_STACK};
-  font-weight: ${FW_LIGHT};
-  padding: 0.75rem 0;
-  font-size: 0.9rem;
-  line-height: 1.45;
-  border-bottom: 1px solid ${(p) => (p.$kind === "error" ? G.errorBorder : G.successBorder)};
-  color: ${(p) => (p.$kind === "error" ? G.errorText : G.successText)};
-`;
-
-const Note = styled.p`
-  font-family: ${FONT_STACK};
-  font-size: 0.75rem;
-  color: ${G.text};
-  margin-top: 1rem;
-  margin-bottom: 0;
 `;
 
 // ─── DraggableRow ────────────────────────────────────────
@@ -512,36 +302,29 @@ function DraggableRow({ index, row, onChange, onRemove, canRemove }) {
   return (
     <RowCard>
       <RowHeader>
-        <RowIndex>Row {index + 1}</RowIndex>
-        <SegmentGroup>
+        <strong>Row {index + 1}</strong>
+        <AlignGroup>
+          Line up
           {ALIGN_OPTIONS.map((a) => (
-            <SegmentBtn
+            <AlignBtn
               key={a}
-              type="button"
               $active={row.align === a}
+              aria-pressed={row.align === a}
               onClick={() => handleAlignChange(a)}
             >
               {ALIGN_LABELS[a]}
-            </SegmentBtn>
+            </AlignBtn>
           ))}
-        </SegmentGroup>
-        <AddBlockBtn
-          type="button"
-          onClick={handleAddBlock}
-          disabled={row.spans.length >= COLS}
-        >
-          + Block
-        </AddBlockBtn>
-        {canRemove && (
-          <RemoveBtn type="button" onClick={() => onRemove(index)} title="Remove row">
-            Remove
-          </RemoveBtn>
-        )}
+        </AlignGroup>
+        <RowActions>
+          <TextButton onClick={handleAddBlock} disabled={row.spans.length >= COLS}>Add image</TextButton>
+          {canRemove && <TextButton onClick={() => onRemove(index)}>Remove row</TextButton>}
+        </RowActions>
       </RowHeader>
 
       <GridRow ref={gridRef} $align={row.align}>
         {Array.from({ length: COLS }, (_, c) => (
-          <ColSlot key={c} />
+          <ColSlot key={c} $col={c + 1} />
         ))}
         {row.spans.map((span, bi) => {
           const start = starts[bi];
@@ -553,7 +336,7 @@ function DraggableRow({ index, row, onChange, onRemove, canRemove }) {
               $start={start}
               $span={span}
               $height={height}
-              title="Drag to slide this row horizontally along the grid"
+              title="Drag to slide this row left or right"
               onMouseDown={(e) => handleBlockDrag(bi, e)}
             >
               <ResizeHandle
@@ -576,11 +359,12 @@ function DraggableRow({ index, row, onChange, onRemove, canRemove }) {
                 }
                 onMouseDown={(e) => handleEdgeDrag(bi, "right", e)}
               />
-              <BlockLabel>{span} col</BlockLabel>
+              <BlockLabel>{span} wide</BlockLabel>
               {row.spans.length > 1 && (
                 <BlockRemove
                   type="button"
-                  aria-label={`Remove block ${bi + 1} from this row`}
+                  aria-label={`Remove image ${bi + 1} from this row`}
+                  onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleRemoveBlock(bi);
@@ -608,6 +392,7 @@ export default function EditCurrentLayout() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
+  const [savedRows, setSavedRows] = useState(null);
 
   // ── Load ──
 
@@ -616,7 +401,8 @@ export default function EditCurrentLayout() {
 
     async function load() {
       const channel = await findChannelByTitle("Page / Current");
-      if (!channel || cancelled) return;
+      if (cancelled) return;
+      if (!channel) throw new Error("Page / Current not found");
       setChannelId(channel.id);
 
       const contents = await fetchAllChannelContents(channel.id);
@@ -658,6 +444,7 @@ export default function EditCurrentLayout() {
 
       if (!cancelled) {
         setRows(loadedRows);
+        setSavedRows(serializeLayoutConfig(loadedRows));
         setLoading(false);
       }
     }
@@ -665,7 +452,7 @@ export default function EditCurrentLayout() {
     load().catch((err) => {
       console.error("EditCurrentLayout: load failed", err);
       if (!cancelled) {
-        setMessage({ kind: "error", text: "Failed to load." });
+        setMessage({ kind: "error", text: "Couldn’t load the layout. Reload to try again." });
         setLoading(false);
       }
     });
@@ -676,14 +463,17 @@ export default function EditCurrentLayout() {
   // ── Handlers ──
 
   const handleRowChange = useCallback((i, updated) => {
+    setMessage(null);
     setRows((prev) => prev.map((r, j) => (j === i ? updated : r)));
   }, []);
 
   const handleRemove = useCallback((i) => {
+    setMessage(null);
     setRows((prev) => prev.filter((_, j) => j !== i));
   }, []);
 
   const handleAdd = useCallback(() => {
+    setMessage(null);
     setRows((prev) => [...prev, { offset: 2, spans: [4, 4], align: "end" }]);
   }, []);
 
@@ -721,7 +511,8 @@ export default function EditCurrentLayout() {
         setShiftBlockId(block.id);
       }
 
-      setMessage({ kind: "success", text: "Saved." });
+      setSavedRows(jsonStr);
+      setMessage({ kind: "success", text: "Grid layout saved." });
     } catch (err) {
       console.error("EditCurrentLayout: save failed", err);
       setMessage({ kind: "error", text: err?.message ?? "Save failed." });
@@ -730,49 +521,41 @@ export default function EditCurrentLayout() {
     }
   }, [rows, layoutBlockId, rowBlockId, shiftBlockId, channelId]);
 
-  if (loading) return <Page>Loading…</Page>;
+  const hasChanges = savedRows !== null && serializeLayoutConfig(rows) !== savedRows;
 
   return (
     <Page>
-      <HeaderWrap>
-        <Heading>Grid Layout</Heading>
-        <Intro>
-          Drag blocks to slide the whole group. Drag the edges between blocks to
-          resize column widths. Use "+ Block" to add more blocks per row, or hover
-          and click × to remove one. The alignment control sets how images align
-          vertically (top, middle, or bottom edges). This pattern repeats for all
-          images on the page.
-        </Intro>
-      </HeaderWrap>
+      <PageHeader title="Grid layout">
+        Drag a green block to slide the row, or its edges to resize. The pattern
+        repeats down the Current page.
+      </PageHeader>
 
-      {rows.map((row, i) => (
-        <DraggableRow
-          key={i}
-          index={i}
-          row={row}
-          onChange={handleRowChange}
-          onRemove={handleRemove}
-          canRemove={rows.length > 1}
-        />
-      ))}
-
-      <Note>
-        {rows.length} row{rows.length !== 1 ? "s" : ""} in pattern — repeats from
-        the beginning when the page has more images.
-      </Note>
-
-      <BottomBar>
-        <SmallBtn type="button" onClick={handleAdd}>+ Add row</SmallBtn>
-        <SaveBtn type="button" onClick={handleSave} $disabled={saving}>
-          {saving ? "Saving…" : "Save"}
-        </SaveBtn>
-      </BottomBar>
-
-      {message && (
-        <div style={{ marginTop: "0.75rem" }}>
-          <Msg $kind={message.kind}>{message.text}</Msg>
-        </div>
+      {loading ? (
+        <Hint>Loading layout…</Hint>
+      ) : (
+        <>
+          {rows.map((row, i) => (
+            <DraggableRow
+              key={i}
+              index={i}
+              row={row}
+              onChange={handleRowChange}
+              onRemove={handleRemove}
+              canRemove={rows.length > 1}
+            />
+          ))}
+          <div><Button $secondary onClick={handleAdd}>Add row</Button></div>
+        </>
       )}
+
+      <ActionBar status={message} message={saving ? "Saving…" : hasChanges && "Unsaved changes"}>
+        {!saving && hasChanges && (
+          <>
+            <Button $secondary onClick={() => { setMessage(null); setRows(JSON.parse(savedRows).rows); }}>Discard</Button>
+            <Button onClick={handleSave}>Save</Button>
+          </>
+        )}
+      </ActionBar>
     </Page>
   );
 }

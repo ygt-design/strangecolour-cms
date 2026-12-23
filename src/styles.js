@@ -1,77 +1,107 @@
 import { createGlobalStyle } from "styled-components";
+import citerneRegular from "./assets/fonts/Citerne-Regular.woff2";
+import citerneMedium from "./assets/fonts/Citerne-Medium.woff2";
+import citerneBold from "./assets/fonts/Citerne-Bold.woff2";
 
+/**
+ * Compact, quiet tool UI with the website's type (Citerne) and green. Anything you can press or
+ * that holds content is a soft rounded panel; green marks what is active.
+ */
 const GlobalStyle = createGlobalStyle`
-  :root {
-    --color-brand-green: rgb(0, 255, 0);
+  @font-face {
+    font-family: 'Citerne';
+    src: url(${citerneRegular}) format('woff2');
+    font-weight: 400;
+    font-display: swap;
+  }
 
-    /* Light theme (default) */
-    --cms-bg: #fafafa;
-    --cms-surface: #f3f3f3;
-    --cms-surface-hover: #f7f7f7;
-    --cms-surface-bright: #ffffff;
-    --cms-border: #e6e6e6;
-    --cms-border-light: #ebebeb;
-    --cms-line: #d0d0d0;
-    --cms-line-hover: #c4c4c4;
-    --cms-text: #9a9a9a;
-    --cms-placeholder: #b8b8b8;
-    --cms-emphasis: #888888;
-    --cms-ink: #111111;
-    --cms-error-text: #a85c5c;
-    --cms-error-border: #f5d4d4;
-    --cms-success-text: #5a7a66;
-    --cms-success-border: #d8ebe0;
+  @font-face {
+    font-family: 'Citerne';
+    src: url(${citerneMedium}) format('woff2');
+    font-weight: 500;
+    font-display: swap;
+  }
+
+  @font-face {
+    font-family: 'Citerne';
+    src: url(${citerneBold}) format('woff2');
+    font-weight: 700;
+    font-display: swap;
+  }
+
+  :root {
+    color-scheme: light;
+    --green: rgb(0, 255, 0);
+    --bg: #ffffff;
+    --ink: #212121;
+    --muted: #6b6b6b;
+    --line: #eaeaea;
+    --line-strong: #c4c4c4;
+    --sidebar: 16rem;
+    --sidebar-bg: #f7f7f7;
+    --fill: #f7f7f7;
+    --fill-hover: #efefef;
+    --fill-active: #e8e8e8;
+    --raised: #ffffff;
+    --radius: 8px;
+    --radius-small: 6px;
+    --error: #c0261c;
   }
 
   [data-theme="dark"] {
-    --cms-bg: #161616;
-    --cms-surface: #1e1e1e;
-    --cms-surface-hover: #272727;
-    --cms-surface-bright: #232323;
-    --cms-border: #303030;
-    --cms-border-light: #2a2a2a;
-    --cms-line: #333333;
-    --cms-line-hover: #444444;
-    --cms-text: #707070;
-    --cms-placeholder: #505050;
-    --cms-emphasis: #8a8a8a;
-    --cms-ink: #e0e0e0;
-    --cms-error-text: #d4817f;
-    --cms-error-border: #3d2222;
-    --cms-success-text: #7fb894;
-    --cms-success-border: #1e3326;
+    color-scheme: dark;
+    --bg: #212121;
+    --ink: #ececec;
+    --muted: #ababab;
+    --line: #3a3a3a;
+    --line-strong: #5c5c5c;
+    --sidebar-bg: #1b1b1b;
+    --fill: #292929;
+    --fill-hover: #2e2e2e;
+    --fill-active: #333333;
+    --raised: #2e2e2e;
+    --error: #ff8078;
   }
 
   *, *::before, *::after {
     box-sizing: border-box;
   }
 
-  html {
+  /* Everything is sized in rem, so this sets the density of the whole CMS. */
+  html { font-size: 90%; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Citerne', system-ui, -apple-system, sans-serif;
+    font-size: 1rem;
+    line-height: 1.4;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Scrollbars hidden app-wide; scrolling still works (wheel, trackpad, touch) */
-  * {
-    scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none; /* legacy Edge / IE */
+  h1, h2, p, ul { margin: 0; }
+
+  h1, h2, strong, b { font-weight: 500; }
+
+  button, input, textarea, select {
+    font: inherit;
+    color: inherit;
   }
 
-  *::-webkit-scrollbar {
-    display: none; /* Chrome, Safari, Chromium Edge */
-    width: 0;
-    height: 0;
+  a { color: inherit; }
+
+  img { display: block; }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
   }
 
-  body {
-    margin: 0;
-    min-height: 100vh;
-    background: var(--cms-bg);
-    color: var(--cms-ink);
-  }
-
-  #root {
-    min-height: 100vh;
+  ::selection {
+    background: var(--green);
+    color: #000;
   }
 `;
 

@@ -94,6 +94,16 @@ async function parseArenaError(res) {
   throw err;
 }
 
+const MAX_RATE_LIMIT_RETRIES = 2;
+
+/** Seconds Are.na asks us to wait, kept between 1 and 60. */
+function retryDelayMs(res) {
+  const after = Number(res.headers.get("Retry-After"));
+  const reset = Number(res.headers.get("X-RateLimit-Reset")) - Date.now() / 1000;
+  const seconds = after > 0 ? after : reset > 0 ? reset : 5;
+  return Math.min(Math.max(seconds, 1), 60) * 1000;
+}
+
 async function requestArena(
   path,
   {
@@ -121,11 +131,19 @@ async function requestArena(
         ? body
         : JSON.stringify(body);
 
-  const res = await fetch(buildArenaUrl(path, params), {
-    method,
-    headers: resolvedHeaders,
-    body: fetchBody,
-  });
+  const send = () =>
+    fetch(buildArenaUrl(path, params), {
+      method,
+      headers: resolvedHeaders,
+      body: fetchBody,
+    });
+
+  // A 429 means the request was not carried out, so repeating it is safe.
+  let res = await send();
+  for (let i = 0; res.status === 429 && i < MAX_RATE_LIMIT_RETRIES; i++) {
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMs(res)));
+    res = await send();
+  }
 
   if (res.status === 304) return null;
   if (!res.ok) return parseArenaError(res);

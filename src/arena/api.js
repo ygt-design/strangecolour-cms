@@ -15,7 +15,15 @@ let _groupChannelsPromise = null;
 
 function warmGroupChannels(slug = getGroupSlug()) {
   if (!_groupChannelsPromise) {
-    _groupChannelsPromise = fetchAllGroupContents(slug, { type: "Channel" });
+    const request = fetchAllGroupContents(slug, { type: "Channel" }).then((channels) => {
+      if (slug === getGroupSlug()) rememberPageChannels(channels);
+      return channels;
+    });
+    _groupChannelsPromise = request;
+    // Don't keep a failure (e.g. loaded before signing in): let the next call retry.
+    request.catch(() => {
+      if (_groupChannelsPromise === request) _groupChannelsPromise = null;
+    });
   }
   return _groupChannelsPromise;
 }
@@ -23,6 +31,32 @@ function warmGroupChannels(slug = getGroupSlug()) {
 function bumpReadCache() {
   invalidateCache();
   _groupChannelsPromise = null;
+}
+
+// ─── Remembered page channels ───────────────────────────
+// Screens start from a "Page / …" channel. Remembering which channel that is
+// saves loading the whole group list first. Refreshed whenever that list loads.
+
+const pageChannelsKey = () => `cms-page-channels:${getGroupSlug()}`;
+
+function rememberedPageChannel(title) {
+  try {
+    const known = JSON.parse(localStorage.getItem(pageChannelsKey())) ?? {};
+    return known[title.toLowerCase()];
+  } catch {
+    return undefined;
+  }
+}
+
+function rememberPageChannels(channels) {
+  const pages = channels
+    .filter(({ title }) => /^page \//i.test(title ?? ""))
+    .map(({ id, slug, title }) => [title.toLowerCase(), { id, slug, title }]);
+  try {
+    localStorage.setItem(pageChannelsKey(), JSON.stringify(Object.fromEntries(pages)));
+  } catch {
+    /* storage unavailable: screens look the channel up each time */
+  }
 }
 
 // ─── Group ───────────────────────────────────────────────
@@ -40,22 +74,20 @@ export async function getGroupContents(
   });
 }
 
+/** First page, then any others together. */
+async function fetchAllPages(getPage) {
+  const first = await getPage(1);
+  const rest = await Promise.all(
+    Array.from({ length: (first.meta.total_pages ?? 1) - 1 }, (_, i) => getPage(i + 2)),
+  );
+  return [first, ...rest].flatMap(({ data }) => data);
+}
+
 export async function fetchAllGroupContents(
   slug = getGroupSlug(),
   { type, sort } = {},
 ) {
-  let page = 1;
-  const per = 100;
-  let all = [];
-
-  while (true) {
-    const res = await getGroupContents(slug, { page, per, type, sort });
-    all = all.concat(res.data);
-    if (!res.meta.has_more_pages) break;
-    page++;
-  }
-
-  return all;
+  return fetchAllPages((page) => getGroupContents(slug, { page, per: 100, type, sort }));
 }
 
 export async function getGroupChannels(slug = getGroupSlug()) {
@@ -78,18 +110,7 @@ export async function getChannelContents(
 }
 
 export async function fetchAllChannelContents(idOrSlug, { sort } = {}) {
-  let page = 1;
-  const per = 100;
-  let all = [];
-
-  while (true) {
-    const res = await getChannelContents(idOrSlug, { page, per, sort });
-    all = all.concat(res.data);
-    if (!res.meta.has_more_pages) break;
-    page++;
-  }
-
-  return all;
+  return fetchAllPages((page) => getChannelContents(idOrSlug, { page, per: 100, sort }));
 }
 
 // ─── Block ───────────────────────────────────────────────
@@ -103,6 +124,8 @@ export async function getBlock(id) {
 // reach outside the project's Are.na group.
 
 export async function findChannelByTitle(title, groupSlug = getGroupSlug()) {
+  const known = groupSlug === getGroupSlug() ? rememberedPageChannel(title) : undefined;
+  if (known) return known;
   const channels = await getGroupChannels(groupSlug);
   return channels.find((ch) => ch.title?.toLowerCase() === title.toLowerCase());
 }
@@ -194,7 +217,9 @@ export async function createChannel(
  * Permanently deletes a channel and all its contents.
  */
 export async function deleteChannel(idOrSlug) {
-  return deleteArena(`/channels/${encodeURIComponent(idOrSlug)}`);
+  const result = await deleteArena(`/channels/${encodeURIComponent(idOrSlug)}`);
+  bumpReadCache();
+  return result;
 }
 
 /**
@@ -244,34 +269,6 @@ export async function deleteConnection(connectionId) {
   );
   bumpReadCache();
   return result;
-}
-
-/**
- * Reorders items in a channel by disconnecting and reconnecting them.
- * `items` is an array of { id, connectionId, type } in desired display order
- * (first = highest position). Each item is disconnected then reconnected
- * in reverse so the final positions match the desired order.
- */
-export async function reorderChannelItems(channelId, items) {
-  if (!channelId) throw new Error("Channel id is required for reorder");
-  // Disconnect items that have an existing connection
-  for (const item of items) {
-    if (item.connectionId) {
-      await deleteConnection(item.connectionId);
-    }
-  }
-  // Reconnect in reverse order so the last reconnected = highest position = first displayed
-  for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i];
-    await postArena("/connections", {
-      body: {
-        connectable_id: item.id,
-        connectable_type: item.type ?? "Channel",
-        channel_ids: [channelId],
-      },
-    });
-  }
-  bumpReadCache();
 }
 
 /**
@@ -337,42 +334,71 @@ function encodeS3Key(key) {
     .join("/");
 }
 
+const UPLOADS_AT_ONCE = 4;
+/** Files per presign request. */
+const PRESIGN_BATCH = 20;
+
 /**
- * POST /v3/uploads/presign  →  S3 PUT  →  POST /v3/blocks
- * Uploads a local File through Are.na's presigned-S3 flow,
- * then creates a block pointing at the uploaded file.
+ * POST /v3/uploads/presign  →  S3 PUT
+ * Uploads files a few at a time and returns their URLs in the same order.
+ * Nothing appears on Are.na until a block is created from the URL.
  */
-export async function uploadImageBlock(channelId, file, title) {
-  if (!channelId) throw new Error("Channel id is required");
-  if (!file) throw new Error("Image file is required");
-  if (!title?.trim()) throw new Error("Image block title is required");
-
-  const safeFilename = sanitizeUploadFilename(file.name);
-
-  const presign = await postArena("/uploads/presign", {
-    body: {
-      files: [{ filename: safeFilename, content_type: file.type }],
-    },
-  });
-
-  const entry = presign?.files?.[0];
-  if (!entry?.upload_url || !entry?.key) {
-    throw new Error("Presign response missing upload_url or key");
+async function uploadFiles(files) {
+  const entries = [];
+  for (let i = 0; i < files.length; i += PRESIGN_BATCH) {
+    const batch = files.slice(i, i + PRESIGN_BATCH);
+    const presign = await postArena("/uploads/presign", {
+      body: {
+        files: batch.map((file) => ({
+          filename: sanitizeUploadFilename(file.name),
+          content_type: file.type,
+        })),
+      },
+    });
+    const signed = presign?.files ?? [];
+    if (signed.length !== batch.length || signed.some((e) => !e?.upload_url || !e?.key)) {
+      throw new Error("Presign response missing upload_url or key");
+    }
+    entries.push(...signed);
   }
 
-  await putExternal(entry.upload_url, file, entry.content_type);
+  let next = 0;
+  async function worker() {
+    while (next < files.length) {
+      const i = next++;
+      await putExternal(entries[i].upload_url, files[i], entries[i].content_type);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(UPLOADS_AT_ONCE, files.length) }, worker));
 
-  const s3Url = `https://s3.amazonaws.com/arena_images-temp/${encodeS3Key(entry.key)}`;
+  return entries.map(({ key }) => `https://s3.amazonaws.com/arena_images-temp/${encodeS3Key(key)}`);
+}
 
-  const block = await postArena("/blocks", {
-    body: {
-      value: s3Url,
-      title: title.trim(),
-      channel_ids: [channelId],
-    },
-  });
+/**
+ * Add images to a channel. `images` is [{ file, title }]; blocks are created in
+ * that order.
+ */
+export async function uploadImageBlocks(channelId, images) {
+  if (!channelId) throw new Error("Channel id is required");
+  const urls = await uploadFiles(images.map(({ file }) => file));
+  return createImageBlocks(channelId, images, urls);
+}
 
-  bumpReadCache();
+async function createImageBlocks(channelId, images, urls) {
+  const blocks = [];
+  try {
+    for (const [i, { title }] of images.entries()) {
+      blocks.push(await createImageBlockFromUrl(channelId, urls[i], title));
+    }
+  } finally {
+    bumpReadCache();
+  }
+  return blocks;
+}
+
+export async function uploadImageBlock(channelId, file, title) {
+  if (!file) throw new Error("Image file is required");
+  const [block] = await uploadImageBlocks(channelId, [{ file, title }]);
   return block;
 }
 
@@ -408,13 +434,36 @@ export async function connectChannelToChannels(
   if (!parentChannelIds?.length)
     throw new Error("At least one parent channel id is required");
 
-  return postArena("/connections", {
+  const result = await postArena("/connections", {
     body: {
       connectable_id: childChannelId,
       connectable_type: "Channel",
       channel_ids: parentChannelIds,
     },
   });
+  bumpReadCache();
+  return result;
+}
+
+/** The site finds pictures by these titles: Thumbnail, Image 1, Image 2… */
+function numberedImages(thumbnail, extras) {
+  return [
+    ...(thumbnail ? [{ file: thumbnail, title: "Thumbnail" }] : []),
+    ...extras.filter(Boolean).map((file, i) => ({ file, title: `Image ${i + 1}` })),
+  ];
+}
+
+/**
+ * Uploads come before anything is created, so a failed one leaves nothing
+ * half-made. The error says so through `nothingSaved`.
+ */
+async function uploadBeforeCreating(images) {
+  try {
+    return await uploadFiles(images.map(({ file }) => file));
+  } catch (err) {
+    err.nothingSaved = true;
+    throw err;
+  }
 }
 
 /**
@@ -430,6 +479,8 @@ export async function createSlashChannelForCurrent({
   pageCurrentTitle = "Page / Current",
 } = {}) {
   const normalizedTitle = normalizeSlashTitle(title);
+  const images = numberedImages(thumbnailFile, imageFiles);
+  const urls = await uploadBeforeCreating(images);
 
   const channel = await createChannel(normalizedTitle, { groupSlug });
   const channelId = channel?.id;
@@ -443,15 +494,7 @@ export async function createSlashChannelForCurrent({
     });
   }
 
-  if (thumbnailFile) {
-    await uploadImageBlock(channelId, thumbnailFile, "Thumbnail");
-  }
-
-  for (let i = 0; i < imageFiles.length; i += 1) {
-    const file = imageFiles[i];
-    if (!file) continue;
-    await uploadImageBlock(channelId, file, `Image ${i + 1}`);
-  }
+  await createImageBlocks(channelId, images, urls);
 
   const pageCurrentChannel = await findChannelByTitle(
     pageCurrentTitle,
@@ -510,20 +553,14 @@ export async function createProjectChannel({
   const yearT = String(year ?? "").trim();
 
   const normalizedTitle = normalizeProjectTitle(name);
+  const images = numberedImages(primaryThumbnail, extraImages);
+  const urls = await uploadBeforeCreating(images);
 
   const channel = await createChannel(normalizedTitle, { groupSlug });
   const channelId = channel?.id;
   if (!channelId) throw new Error("Created channel is missing an id");
 
-  if (primaryThumbnail) {
-    await uploadImageBlock(channelId, primaryThumbnail, "Thumbnail");
-  }
-
-  for (let i = 0; i < extraImages.length; i += 1) {
-    const file = extraImages[i];
-    if (!file) continue;
-    await uploadImageBlock(channelId, file, `Image ${i + 1}`);
-  }
+  await createImageBlocks(channelId, images, urls);
 
   if (clientT) {
     await createTextBlock(channelId, { title: "Client", content: clientT });
@@ -583,7 +620,9 @@ export function buildAreNaChannelWebUrl(channel, groupSlug = getGroupSlug()) {
 // sidebar and dashboard data is ready before any component mounts.
 
 export function prefetchAll() {
-  warmGroupChannels();
+  warmGroupChannels().catch(() => {
+    /* components retry and report on mount */
+  });
 }
 
 // Start immediately at module load time

@@ -34,13 +34,16 @@ export {
   createTextBlock,
   updateBlock,
   deleteConnection,
-  reorderChannelItems,
   removeBlockFromChannel,
   replaceImageBlock,
   uploadImageBlock,
+  uploadImageBlocks,
   connectChannelToChannels,
   createSlashChannelForCurrent,
   createProjectChannel,
   buildAreNaChannelWebUrl,
   prefetchAll,
 } from "./api.js";
+
+export { listEntries, getEntryDetails } from "./entries.js";
+export { reorderEntries } from "./reorder.js";
